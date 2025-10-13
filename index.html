@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recordatorio de Medicación</title>
+    <link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- CONTENEDOR MÓVIL -->
+        <div class="mobile-container">
+            <!-- Navegación -->
+            <div class="nav-bar">
+                <button class="nav-button active" onclick="switchScreen('reminder')">
+                    Usuario
+                </button>
+                <button class="nav-button" onclick="switchScreen('caregiver')">
+                    Cuidador
+                </button>
+            </div>
+
+            <!-- PANTALLA 1: RECORDATORIO -->
+            <div id="reminderScreen" class="screen reminder-screen active">
+                <div>
+                    <div class="reminder-icon">💊</div>
+                    <div class="reminder-time" id="currentTime">15:00</div>
+                    <div class="reminder-message">
+                        Es hora de tomar tu medicamento
+                    </div>
+                    <div class="reminder-detail">
+                        Pastilla para la presión
+                    </div>
+                </div>
+                
+                <div>
+                    <button class="big-button btn-confirm" onclick="confirmMedication()">
+                        ✓ YA TOMÉ MI MEDICAMENTO
+                    </button>
+                    <button class="big-button btn-audio" onclick="speakReminder()">
+                        🔊 ESCUCHAR
+                    </button>
+                    <button class="big-button btn-help" onclick="requestHelp()">
+                        🆘 NECESITO AYUDA
+                    </button>
+                </div>
+            </div>
+
+            <!-- PANTALLA 2: CONFIRMACIÓN -->
+            <div id="confirmationScreen" class="screen confirmation-screen">
+                <div>
+                    <div class="success-check"></div>
+                    <div class="success-title">¡Excelente!</div>
+                    <div class="success-message">
+                        Tu medicamento ha sido registrado correctamente
+                    </div>
+                    <div class="success-message" style="font-size: 24px; margin-top: 40px;">
+                        ¡Muy bien hecho!
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANTALLA 3: PANEL DEL CUIDADOR (MÓVIL) -->
+            <div id="caregiverScreen" class="screen caregiver-screen">
+                <div class="caregiver-header">
+                    <div class="caregiver-title">Panel de Monitoreo</div>
+                    <div class="caregiver-subtitle">Estado de pacientes en tiempo real</div>
+                </div>
+                
+                <div class="users-table" id="usersList">
+                    <!-- Los usuarios se cargan dinámicamente -->
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENEDOR ESCRITORIO -->
+        <div class="desktop-container">
+            <div class="desktop-caregiver">
+                <div class="desktop-header">
+                    <div class="desktop-title">Panel de Monitoreo de Cuidadores</div>
+                    <div class="desktop-subtitle">Seguimiento en tiempo real de todos los pacientes</div>
+                </div>
+
+                <div class="desktop-stats">
+                    <div class="stat-card">
+                        <div class="stat-label">Completados</div>
+                        <div class="stat-number green" id="statsOk">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label"> Pendientes</div>
+                        <div class="stat-number orange" id="statsPending">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Alertas</div>
+                        <div class="stat-number red" id="statsAlert">0</div>
+                    </div>
+                </div>
+
+                <div class="desktop-table">
+                    <div class="table-container">
+                        <table id="desktopTable">
+                            <thead>
+                                <tr>
+                                    <th>Paciente</th>
+                                    <th>Medicamento</th>
+                                    <th>Estado</th>
+                                    <th>Última Acción</th>
+                                    <th>Hora</th>
+                                </tr>
+                            </thead>
+                            <tbody id="desktopTableBody">
+                                <!-- Se llena dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Desarrollador -->
+    <button class="dev-toggle" onclick="toggleDevPanel()">🛠️</button>
+    <div id="devPanel" class="dev-panel">
+        <div class="dev-title">Control</div>
+        <button class="dev-button" onclick="triggerReminder()">
+            Activar Recordatorio
+        </button>
+        <button class="dev-button" onclick="simulateConfirmation()">
+            Simular Confirmación
+        </button>
+        <button class="dev-button" onclick="simulateAlert()">
+            Generar Alerta
+        </button>
+        <button class="dev-button" onclick="addTestPatient()">
+            Añadir Paciente
+        </button>
+        <button class="dev-button" onclick="resetData()">
+            Resetear Sistema
+        </button>
+    </div>
+
+    <script>
+        // Estado de la aplicación
+        let appState = {
+            patients: [
+                { 
+                    id: 1, 
+                    name: 'María García López', 
+                    status: 'ok', 
+                    lastAction: 'Medicamento confirmado',
+                    time: '14:30',
+                    medication: 'Enalapril 10mg'
+                },
+                { 
+                    id: 2, 
+                    name: 'Juan Carlos Pérez', 
+                    status: 'pending', 
+                    lastAction: 'Esperando confirmación',
+                    time: '15:00',
+                    medication: 'Metformina 850mg'
+                },
+                { 
+                    id: 3, 
+                    name: 'Ana Martínez Ruiz', 
+                    status: 'alert', 
+                    lastAction: 'Solicitó ayuda',
+                    time: '13:45',
+                    medication: 'Losartán 50mg'
+                },
+                { 
+                    id: 4, 
+                    name: 'Pedro Gómez Silva', 
+                    status: 'ok', 
+                    lastAction: 'Medicamento confirmado',
+                    time: '14:15',
+                    medication: 'Simvastatina 20mg'
+                }
+            ],
+            currentScreen: 'reminder'
+        };
+
+        // Actualizar reloj
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('currentTime').textContent = `${hours}:${minutes}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Cambiar de pantalla
+        function switchScreen(screenName) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-button').forEach(b => b.classList.remove('active'));
+            
+            if (screenName === 'reminder') {
+                document.getElementById('reminderScreen').classList.add('active');
+                document.querySelectorAll('.nav-button')[0].classList.add('active');
+            } else if (screenName === 'confirmation') {
+                document.getElementById('confirmationScreen').classList.add('active');
+            } else if (screenName === 'caregiver') {
+                document.getElementById('caregiverScreen').classList.add('active');
+                document.querySelectorAll('.nav-button')[1].classList.add('active');
+                updateCaregiverPanel();
+            }
+            
+            appState.currentScreen = screenName;
+        }
+
+        // Text-to-Speech
+        function speakReminder() {
+            const text = "Es hora de tomar tu medicamento. Pastilla para la presión.";
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-ES';
+            utterance.rate = 0.85;
+            utterance.pitch = 1.0;
+            utterance.volume = 1.0;
+            speechSynthesis.cancel();
+            speechSynthesis.speak(utterance);
+        }
+
+        // Confirmar medicamento
+        function confirmMedication() {
+            switchScreen('confirmation');
+            updatePatientStatus(1, 'ok', 'Medicamento confirmado');
+            
+            setTimeout(() => {
+                switchScreen('reminder');
+            }, 3000);
+        }
+
+        // Solicitar ayuda
+        function requestHelp() {
+            updatePatientStatus(1, 'alert', 'Solicitó ayuda');
+            alert('Alerta enviada al cuidador\n\nUn familiar será notificado de inmediato.');
+        }
+
+        // Actualizar estado del paciente
+        function updatePatientStatus(patientId, status, action) {
+            const patient = appState.patients.find(p => p.id === patientId);
+            if (patient) {
+                patient.status = status;
+                patient.lastAction = action;
+                patient.time = new Date().toLocaleTimeString('es-ES', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+            }
+            updateCaregiverPanel();
+            updateDesktopPanel();
+        }
+
+        // Actualizar panel del cuidador (móvil)
+        function updateCaregiverPanel() {
+            const container = document.getElementById('usersList');
+            
+            const statusIcons = {
+                'ok': '✓',
+                'pending': '⏳',
+                'alert': '⚠️'
+            };
+            
+            const statusText = {
+                'ok': 'Completado',
+                'pending': 'Pendiente',
+                'alert': 'Requiere Atención'
+            };
+            
+            container.innerHTML = appState.patients.map(patient => `
+                <div class="user-row status-${patient.status}">
+                    <div class="user-row-header">
+                        <div class="user-name">${patient.name}</div>
+                        <div class="status-indicator status-${patient.status}">
+                            ${statusIcons[patient.status]} ${statusText[patient.status]}
+                        </div>
+                    </div>
+                    <div class="user-info">
+                        <span class="user-info-icon">💊</span>
+                        ${patient.medication}
+                    </div>
+                    <div class="user-info">
+                        <span class="user-info-icon">📋</span>
+                        ${patient.lastAction}
+                    </div>
+                    <div class="user-info">
+                        <span class="user-info-icon">🕐</span>
+                        ${patient.time}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Actualizar panel de escritorio
+        function updateDesktopPanel() {
+            // Actualizar estadísticas
+            const stats = appState.patients.reduce((acc, p) => {
+                acc[p.status] = (acc[p.status] || 0) + 1;
+                return acc;
+            }, {});
+
+            document.getElementById('statsOk').textContent = stats.ok || 0;
+            document.getElementById('statsPending').textContent = stats.pending || 0;
+            document.getElementById('statsAlert').textContent = stats.alert || 0;
+
+            // Actualizar tabla
+            const tbody = document.getElementById('desktopTableBody');
+            const statusIcons = {
+                'ok': '',
+                'pending': '',
+                'alert': ''
+            };
+            
+            const statusText = {
+                'ok': 'Completado',
+                'pending': 'Pendiente',
+                'alert': 'Requiere Atención'
+            };
+
+            tbody.innerHTML = appState.patients.map(patient => `
+                <tr>
+                    <td class="table-name">${patient.name}</td>
+                    <td>${patient.medication}</td>
+                    <td>
+                        <span class="table-status status-${patient.status}">
+                            ${statusIcons[patient.status]} ${statusText[patient.status]}
+                        </span>
+                    </td>
+                    <td>${patient.lastAction}</td>
+                    <td>${patient.time}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Panel de desarrollador
+        function toggleDevPanel() {
+            const panel = document.getElementById('devPanel');
+            panel.classList.toggle('active');
+        }
+
+        function triggerReminder() {
+            switchScreen('reminder');
+            setTimeout(speakReminder, 300);
+        }
+
+        function simulateConfirmation() {
+            confirmMedication();
+        }
+
+        function simulateAlert() {
+            requestHelp();
+        }
+
+        function addTestPatient() {
+            const newId = appState.patients.length + 1;
+            appState.patients.push({
+                id: newId,
+                name: `Paciente Prueba ${newId}`,
+                status: 'pending',
+                lastAction: 'Recién agregado',
+                time: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                medication: 'Medicamento de prueba'
+            });
+            updateCaregiverPanel();
+            updateDesktopPanel();
+            alert('✓ Nuevo paciente agregado');
+        }
+
+        function resetData() {
+            appState.patients = [
+                { 
+                    id: 1, 
+                    name: 'María García López', 
+                    status: 'ok', 
+                    lastAction: 'Medicamento confirmado',
+                    time: '14:30',
+                    medication: 'Enalapril 10mg'
+                },
+                { 
+                    id: 2, 
+                    name: 'Juan Carlos Pérez', 
+                    status: 'pending', 
+                    lastAction: 'Esperando confirmación',
+                    time: '15:00',
+                    medication: 'Metformina 850mg'
+                },
+                { 
+                    id: 3, 
+                    name: 'Ana Martínez Ruiz', 
+                    status: 'alert', 
+                    lastAction: 'Solicitó ayuda',
+                    time: '13:45',
+                    medication: 'Losartán 50mg'
+                },
+                { 
+                    id: 4, 
+                    name: 'Pedro Gómez Silva', 
+                    status: 'ok', 
+                    lastAction: 'Medicamento confirmado',
+                    time: '14:15',
+                    medication: 'Simvastatina 20mg'
+                }
+            ];
+            updateCaregiverPanel();
+            updateDesktopPanel();
+            alert('Sistema reseteado');
+        }
+
+        // Inicializar
+        updateCaregiverPanel();
+        updateDesktopPanel();
+    </script>
+</body>
+</html>
